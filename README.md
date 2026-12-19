@@ -26,3 +26,14 @@ In practice, this means:
 5. Expose a book snapshot: ordered price levels and quantities.
 6. Use integer price ticks and quantities rather than floating-point prices.
 7. Ensure deterministic execution so the same ordered input always produces the same results.
+
+
+
+# Flow of Order 
+
+1. The order simulator will produce the order and it will send the order to the matching engine
+2. The matching engine will match this new order with the resting orders
+
+3. If order is fulfilled it will save the order and mark it as executed, also it will pick the resting order from order book that was matched and it will mark that also executed, if it is not fully filled, then it will again push the order to the order book marking it as partially filled, with remaining quantity, but I think one order will be saved to db with the current filled quantity.
+
+## The data structure for the orderbook
