@@ -1,39 +1,46 @@
-## Order Book and Matching Engine
+# Order Book and Matching Engine
 
-### Overview
-An **order book** is a real-time electronic list of buy and sell orders for a specific financial asset (such as a stock or cryptocurrency), organized by price level.
+This Python project models a single-instrument exchange order book in memory. The order model, simulator, and book storage are implemented. The simulator currently generates orders locally; the matching engine is the next step.
 
-Every order book tracks two sides of the market:
-- **Bids (Buy Orders):** The highest prices buyers are willing to pay, sorted from highest to lowest.
-- **Asks (Sell Orders):** The lowest prices sellers are willing to accept, sorted from lowest to highest.
-- **Spread:** The difference between the highest bid (best bid) and the lowest ask (best ask).
+## How the order book works
 
-### Matching Engine Logic
-Matching follows **price-time priority**:
-- The best price is matched first.
-- If several orders exist at the same price, the oldest order is matched first.
+The book holds **resting limit orders**: orders with a price and some quantity still waiting to trade. A buy order is a **bid**; a sell order is an **ask**. The best bid is the highest buy price, and the best ask is the lowest sell price. When both sides exist, the spread is the best ask minus the best bid.
 
-In practice, this means:
-- Buy orders match against the **lowest ask** first.
-- Sell orders match against the **highest bid** first.
-- Orders at the same price level are processed in **FIFO** (First-In, First-Out) order.
+Prices are stored as integer ticks, and quantities are stored as integers. The book uses two lookups:
 
-## Execution Flow
-1. Submit limit and market orders.
-2. Match using price-time priority: best price first; FIFO among orders at the same price.
-3. Support full fills, partial fills, and an incoming order matching multiple resting orders.
-4. Produce explicit outcomes: acceptance or rejection, trades, and cancellation results.
-5. Expose a book snapshot: ordered price levels and quantities.
-6. Use integer price ticks and quantities rather than floating-point prices.
-7. Ensure deterministic execution so the same ordered input always produces the same results.
+| Structure | What it answers |
+| --- | --- |
+| Side → price → orders in arrival order | Which order should match next? Each side uses a `SortedDict` to keep prices sorted. Each price level uses an `OrderedDict` keyed by order ID, so the first order added at that price is first in line. |
+| `order_by_id`: order ID → order | Where is a specific resting order? The index points to the same order object stored in the price queue, not a copy. The order contains its side and price. |
 
+For example, if buy order #7 arrives before #8 at 101 ticks:
 
+```text
+Price queues                 ID index
+BUY                          #7 -> order #7 (BUY, 101)
+  101 -> [#7, #8]            #8 -> order #8 (BUY, 101)
+   99 -> [#9]                #9 -> order #9 (BUY, 99)
+SELL
+  103 -> [#10]               #10 -> order #10 (SELL, 103)
+```
 
-# Flow of Order 
+The best bid is 101, and #7 is first at that price. The price determines which queue to look at; arrival order determines who is first in that queue.
 
-1. The order simulator will produce the order and it will send the order to the matching engine
-2. The matching engine will match this new order with the resting orders
+- **Adding:** The book rejects market orders, orders with no quantity left, and duplicate active IDs. It creates a price level only if needed, then puts the accepted order in both the price queue and the ID index. Different IDs can share a price.
+- **Removing:** The current removal method takes an order and uses its side, price, and ID to remove it from both lookups. It deletes an empty price level but keeps the side available for future orders. The index can support a future `cancel(order_id)` method without scanning the book.
 
-3. If order is fulfilled it will save the order and mark it as executed, also it will pick the resting order from order book that was matched and it will mark that also executed, if it is not fully filled, then it will again push the order to the order book marking it as partially filled, with remaining quantity, but I think one order will be saved to db with the current filled quantity.
+## Planned matching flow
 
-## The data structure for the orderbook
+```text
+Simulator -> Matching engine -> Trade records
+                    |
+                    +---------> Order book (resting limit orders)
+```
+
+1. The simulator submits an order to the matching engine, **not** directly to the book. The engine tries to match it immediately; no periodic scan is needed.
+2. The engine checks the best opposite price first: lowest ask for a buy, highest bid for a sell. A buy limit can match at or below its limit; a sell limit can match at or above it. At the same price, the oldest resting order goes first. This is **price-time priority**.
+3. Each match produces a trade record with both order IDs, the resting order's price, and the filled quantity. One incoming order can produce several trades.
+4. A fully filled resting order is removed. A partially filled resting order stays in its original queue position with less quantity remaining.
+5. The engine keeps matching until the incoming order is filled or there is no eligible opposite order. A limit order's unfilled remainder joins the back of its price queue; a market order's unfilled remainder is canceled. A fully filled incoming order never goes onto the book.
+
+The first milestone is deterministic matching: the same ordered requests should produce the same fills and final book. Cancellation by ID and ordered book snapshots are also planned. Database persistence is outside the current in-memory design.
