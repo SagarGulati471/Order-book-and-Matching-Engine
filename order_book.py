@@ -104,6 +104,7 @@ class OrderBook:
 
         
     def show_current_orders(self):
+        print(f"------------------------------ Current Order book: ------------------------------")
         for side in self.order_book:
             print(f"{side} orders:")
             for price in self.order_book[side]:
