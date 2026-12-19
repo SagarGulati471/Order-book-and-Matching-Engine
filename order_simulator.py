@@ -45,10 +45,9 @@ class OrderSimulator:
 
     # Add an order to the buffer
     def add_order(self, order: Order):
+        if self.buffer:
+            self.buffer.add_order(order)
         self.orders.append(order)
-
-        # Temporary: Currently not sending orders to the buffer
-        # self.buffer.add_order(order)
 
 
 if __name__ == "__main__":
