@@ -20,8 +20,8 @@ if __name__ == '__main__':
 
     for order in simulator.orders:
         matching_engine.submit(order)
-        if order.order_type == OrderType.MARKET:
-            print(f"Skipping market order {order.order_id}: matching not implemented yet")
-            continue
-        order_book.add_order(order)
+        # if order.order_type == OrderType.MARKET:
+        #     print(f"Skipping market order {order.order_id}: matching not implemented yet")
+        #     continue
+        # order_book.add_order(order)
     order_book.show_current_orders()
