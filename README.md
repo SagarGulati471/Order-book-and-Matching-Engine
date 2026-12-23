@@ -54,6 +54,22 @@ quantities and a `DUPLICATE_ACTIVE_ORDER_ID` rejection reason. Submit a fresh
 
 The first milestone is deterministic matching: the same ordered requests should produce the same fills and final book. Cancellation by ID and ordered book snapshots are also planned. Database persistence is outside the current in-memory design.
 
+## Logging
+
+The demo logs to stderr and defaults to `INFO`. Set `LOG_LEVEL` before running
+either entry point; level names are case-insensitive, and invalid values stop
+startup with an error.
+
+```sh
+LOG_LEVEL=DEBUG python main.py
+LOG_LEVEL=WARNING python main.py
+LOG_LEVEL=DEBUG python order_simulator.py
+```
+
+`INFO` shows simulation summaries and explicit book or trade displays. `DEBUG`
+adds order submissions, matching outcomes, executions, and book updates.
+`WARNING` shows rejections, such as duplicate active order IDs.
+
 ## Running tests
 
 From the repository root, install the project dependencies and run the test suite:
