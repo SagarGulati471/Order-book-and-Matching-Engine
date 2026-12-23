@@ -121,16 +121,11 @@ class OrderBook:
 
     def peek_best(self, order, side):
     
-            """
-            Returns the best available order on the given side of the order book for the specified order.
-            If there are no orders on that side or no suitable orders, returns None.
-            params:
-            order: The order for which we are finding the best match.
-            side: The side of the order book to look for the best available order (OrderSide.BUY or OrderSide.SELL).
-            if side is OrderSide.BUY:
-                The best available order should have the highest price that is less than or equal to the order's price.
-            if side is OrderSide.SELL:
-                The best available order should have the lowest price that is greater than or equal to the order's price.
+            """Return the oldest resting order at the best price for the symbol and side.
+
+            The best price is the highest bid or lowest ask. Return None if
+            that side has no orders for order.symbol. This does not remove
+            the order or check whether the incoming order's limit crosses.
             """
             if not self.orders.get(side):
                 return None
