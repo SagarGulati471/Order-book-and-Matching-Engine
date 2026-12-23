@@ -1,49 +1,55 @@
-from order import Order, OrderType, OrderSide
-from trade_book import TradeBook
 from dataclasses import dataclass
 from enum import Enum
 
-class OrderStatus(Enum):
-    FILLED = "Order fully filled"
-    PARTIALLY_FILLED = "Order partially filled, remaining quantity {}"
-    CANCELLED = "Order cancelled"
-    ALREADY_EXISTS = "Order already exists in the order book"
+from order import Order, OrderType, OrderSide
+from trade_book import TradeBook
 
-    
-@dataclass
+
+class OrderStatus(Enum):
+    FILLED = "FILLED"
+    RESTING = "RESTING"
+    CANCELED = "CANCELED"
+    REJECTED = "REJECTED"
+
+
+@dataclass(frozen=True)
 class SubmissionResult:
-    order_id: str
-    order_status: str
+    order_id: int
+    order_status: OrderStatus
+    filled_quantity: int
+    resting_quantity: int
+    canceled_quantity: int
+    rejection_reason: str | None = None
+
 
 class OrderMatchingEngine:
     def __init__(self, order_book):
         self.order_book = order_book
         self.trade_book = TradeBook()
 
-    def submit(self, order):
-
+    def submit(self, order: Order) -> SubmissionResult:
         print(f"New Order received: {order.order_id}")
-        # Check if the order already exists in the order book
-        if self.order_book.order_by_id.get(order.order_id):
-            print(f"Order {order.order_id} already exists in the order book")
-            return SubmissionResult(order_id=order.order_id, order_status=OrderStatus.ALREADY_EXISTS)
-
-        # If the order does not exist, proceed to match it
         return self.match_order(order)
 
-    """
-    Rules for matching an order:
-    1. An order will be matched against existing orders on the opposite side of the order book.
-    2. Matching will occur based on price and time priority.
-    3. If a match is found, the orders will be executed and removed from the order book.
-    4. If no match is found, the order will be added to the order book.
-    """
+    def match_order(self, order: Order) -> SubmissionResult:
+        """Match a fresh order by price-time priority and report its outcome."""
+        if order.order_id in self.order_book.order_by_id:
+            print(f"Order {order.order_id} already exists in the order book")
+            return SubmissionResult(
+                order_id=order.order_id,
+                order_status=OrderStatus.REJECTED,
+                filled_quantity=0,
+                resting_quantity=0,
+                canceled_quantity=0,
+                rejection_reason="DUPLICATE_ACTIVE_ORDER_ID",
+            )
 
-
-    def match_order(self, order):
-
-        if not order or order.quantity <= 0:
-            return
+        # Ensure the order has not been partially filled before submission
+        # why to reject orders with prior fills? 
+        # This ensures that only fresh orders are submitted to the order book and prevents inconsistencies in order matching.
+        if order.remaining_quantity != order.quantity:
+            raise ValueError("Cannot submit an order with prior fills")
+        limit_price = order.price
         opposite_side = OrderSide.SELL if order.order_side == OrderSide.BUY else OrderSide.BUY
         if self.order_book.orders.get(opposite_side):
             while order.remaining_quantity > 0:
@@ -53,11 +59,11 @@ class OrderMatchingEngine:
 
                 # Check if the order can be matched with the best available order based on price
                 # Skip matching if the order is a limit order and the price does not satisfy the best available order's price
-                if order.order_type == OrderType.LIMIT:
-                    if order.order_side == OrderSide.BUY and order.price < best_available_order.price:
+                if limit_price is not None:
+                    if order.order_side == OrderSide.BUY and limit_price < best_available_order.price:
                         # The buy order price is lower than the best available sell order price, cannot match
                         break
-                    if order.order_side == OrderSide.SELL and order.price > best_available_order.price:
+                    if order.order_side == OrderSide.SELL and limit_price > best_available_order.price:
                         # The sell order price is higher than the best available buy order price, cannot match
                         break
 
@@ -74,12 +80,25 @@ class OrderMatchingEngine:
                 if best_available_order.remaining_quantity <= 0:
                     self.order_book.remove_order(best_available_order)
 
-        if order.remaining_quantity > 0:
-            if order.order_type == OrderType.LIMIT:
-                self.order_book.add_order(order)
-            return SubmissionResult(order_id=order.order_id, order_status=OrderStatus.PARTIALLY_FILLED.format(order.remaining_quantity))
+        remaining = order.remaining_quantity
+        resting = canceled = 0
+        if remaining == 0:
+            status = OrderStatus.FILLED
+        elif order.order_type == OrderType.LIMIT:
+            self.order_book.add_order(order)
+            resting = remaining
+            status = OrderStatus.RESTING
         else:
-            return SubmissionResult(order_id=order.order_id, order_status=OrderStatus.FILLED)
+            canceled = remaining
+            status = OrderStatus.CANCELED
+
+        return SubmissionResult(
+            order_id=order.order_id,
+            order_status=status,
+            filled_quantity=order.quantity - remaining,
+            resting_quantity=resting,
+            canceled_quantity=canceled,
+        )
     '''
     def match_order(self, order):
         opposite_side = OrderSide.SELL if order.order_side == OrderSide.BUY else OrderSide.BUY
