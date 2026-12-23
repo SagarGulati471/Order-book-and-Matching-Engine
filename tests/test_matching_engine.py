@@ -2,7 +2,7 @@ import unittest
 
 from order import Order, OrderSide, OrderType
 from order_book import OrderBook
-from order_matching_engine import OrderMatchingEngine
+from order_matching_engine import OrderMatchingEngine, OrderStatus, SubmissionResult
 
 
 def limit(
@@ -25,8 +25,9 @@ class MatchingEngineTests(unittest.TestCase):
         self.assertEqual(self.engine.trade_book.get_trades(), [])
         self.assertEqual(goog_ask.remaining_quantity, 2)
 
-        self.engine.submit(limit(3, OrderSide.BUY, 103, 2))
+        result = self.engine.submit(limit(3, OrderSide.BUY, 103, 2))
 
+        self.assertEqual(result, SubmissionResult(3, OrderStatus.FILLED, 2, 0, 0))
         self.assertEqual(
             self.engine.trade_book.get_trades(),
             [{"symbol": "GOOG", "buy_order_id": 3, "sell_order_id": 1,
@@ -41,9 +42,11 @@ class MatchingEngineTests(unittest.TestCase):
         lower_bid = limit(1, OrderSide.BUY, 100, 4)
         best_bid = limit(2, OrderSide.BUY, 103, 4)
         sell = limit(3, OrderSide.SELL, 101, 6)
-        for order in (lower_bid, best_bid, sell):
-            self.engine.submit(order)
+        self.engine.submit(lower_bid)
+        self.engine.submit(best_bid)
+        result = self.engine.submit(sell)
 
+        self.assertEqual(result, SubmissionResult(3, OrderStatus.RESTING, 4, 2, 0))
         self.assertEqual(
             self.engine.trade_book.get_trades(),
             [{"symbol": "GOOG", "buy_order_id": 2, "sell_order_id": 3,
@@ -80,8 +83,9 @@ class MatchingEngineTests(unittest.TestCase):
         self.engine.submit(limit(1, OrderSide.SELL, 101, 4))
         market = Order(2, "GOOG", 6, None, OrderSide.BUY, OrderType.MARKET)
 
-        self.engine.submit(market)
+        result = self.engine.submit(market)
 
+        self.assertEqual(result, SubmissionResult(2, OrderStatus.CANCELED, 4, 0, 2))
         self.assertEqual(
             self.engine.trade_book.get_trades(),
             [{"symbol": "GOOG", "buy_order_id": 2, "sell_order_id": 1,
@@ -91,6 +95,42 @@ class MatchingEngineTests(unittest.TestCase):
         self.assertIsNone(self.book.peek_best(market, OrderSide.BUY))
         self.assertIsNone(self.book.peek_best(market, OrderSide.SELL))
         self.assertFalse(self.book.order_by_id)
+
+    def test_unmatched_orders_report_zero_fills_and_remainder_disposition(self) -> None:
+        market = Order(1, "GOOG", 10, None, OrderSide.BUY, OrderType.MARKET)
+        result = self.engine.submit(market)
+        self.assertEqual(result, SubmissionResult(1, OrderStatus.CANCELED, 0, 0, 10))
+        self.assertFalse(self.book.order_by_id)
+
+        bid = limit(2, OrderSide.BUY, 101, 10)
+        result = self.engine.submit(bid)
+        self.assertEqual(result, SubmissionResult(2, OrderStatus.RESTING, 0, 10, 0))
+        self.assertIs(self.book.order_by_id[2], bid)
+        self.assertEqual(self.engine.trade_book.get_trades(), [])
+
+    def test_duplicate_active_id_is_rejected_before_matching(self) -> None:
+        bid = limit(1, OrderSide.BUY, 101, 5)
+        self.engine.submit(bid)
+
+        result = self.engine.submit(limit(1, OrderSide.SELL, 101, 5))
+
+        self.assertEqual(
+            result,
+            SubmissionResult(1, OrderStatus.REJECTED, 0, 0, 0, "DUPLICATE_ACTIVE_ORDER_ID"),
+        )
+        self.assertEqual(self.engine.trade_book.get_trades(), [])
+        self.assertIs(self.book.order_by_id[1], bid)
+        self.assertEqual(bid.remaining_quantity, 5)
+
+    def test_resubmitting_a_filled_order_does_not_report_a_new_fill(self) -> None:
+        self.engine.submit(limit(1, OrderSide.SELL, 101, 4))
+        market = Order(2, "GOOG", 4, None, OrderSide.BUY, OrderType.MARKET)
+        self.engine.submit(market)
+
+        with self.assertRaisesRegex(ValueError, "prior fills"):
+            self.engine.submit(market)
+
+        self.assertEqual(len(self.engine.trade_book.get_trades()), 1)
 
 
 class OrderBookTests(unittest.TestCase):
