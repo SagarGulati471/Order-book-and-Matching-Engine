@@ -55,7 +55,7 @@ class OrderMatchingEngine:
                 best_available_order_price = best_available_order.price
                 buy_order_id = order.order_id if order.order_side == OrderSide.BUY else best_available_order.order_id
                 sell_order_id = order.order_id if order.order_side == OrderSide.SELL else best_available_order.order_id
-                self.trade_book.record_trade(buy_order_id, sell_order_id, match_quantity, best_available_order_price)
+                self.trade_book.record_trade(order.symbol, buy_order_id, sell_order_id, match_quantity, best_available_order_price)
 
                 if best_available_order.remaining_quantity <= 0:
                     self.order_book.remove_order(best_available_order)
@@ -118,7 +118,7 @@ class OrderMatchingEngine:
                     order.quantity -= match_quantity
                     existing_order.quantity -= match_quantity
                     print(f"Executed {match_quantity} units between order {order.order_id} and order {existing_order.order_id}")
-                    self.trade_book.record_trade(order, existing_order, match_quantity, order.price)
+                    self.trade_book.record_trade(order.symbol, order.order_id, existing_order.order_id, match_quantity, order.price)
 
 
                 # Remove fully filled orders

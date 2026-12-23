@@ -44,3 +44,14 @@ Simulator -> Matching engine -> Trade records
 5. The engine keeps matching until the incoming order is filled or there is no eligible opposite order. A limit order's unfilled remainder joins the back of its price queue; a market order's unfilled remainder is canceled. A fully filled incoming order never goes onto the book.
 
 The first milestone is deterministic matching: the same ordered requests should produce the same fills and final book. Cancellation by ID and ordered book snapshots are also planned. Database persistence is outside the current in-memory design.
+
+## Running tests
+
+From the repository root, install the project dependencies and run the test suite:
+
+```sh
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+```
+
+See the [test skill](tests/SKILL.md) for running a single test and using the suite in CI.
