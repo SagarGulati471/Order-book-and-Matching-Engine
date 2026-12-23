@@ -1,7 +1,11 @@
-from datetime import time
-
-from order import Order, OrderType, OrderSide
+import logging
 import random
+
+from logging_config import configure_logging
+from order import Order, OrderType, OrderSide
+
+
+logger = logging.getLogger(__name__)
 
 # Set the random seed for reproducibility of order generation
 random.seed(42)
@@ -51,7 +55,10 @@ class OrderSimulator:
 
 
 if __name__ == "__main__":
+    configure_logging()
     simulator = OrderSimulator(buffer=None)
     simulator.run()
-    for order in simulator.orders:
-        print(order, end = '\n')
+    logger.info("Generated %d orders", len(simulator.orders))
+    if logger.isEnabledFor(logging.DEBUG):
+        for order in simulator.orders:
+            logger.debug("Generated order: %s", order)

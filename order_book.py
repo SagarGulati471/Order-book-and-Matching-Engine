@@ -1,7 +1,11 @@
+import logging
 from collections import OrderedDict
 from sortedcontainers import SortedDict
 from order import Order, OrderSide, OrderType
 import order
+
+
+logger = logging.getLogger(__name__)
 
 
 # OrderBook structure explanation
@@ -75,7 +79,10 @@ class OrderBook:
             raise ValueError("Invalid order object")
 
         if order.remaining_quantity <= 0:
-            print("Order has no remaining quantity, not adding to order book.")
+            logger.warning(
+                "Cannot rest order: order_id=%d symbol=%s reason=no_remaining_quantity",
+                order.order_id, order.symbol,
+            )
             raise ValueError("Order has no remaining quantity")
         
         if order.order_type != OrderType.LIMIT:
@@ -97,6 +104,7 @@ class OrderBook:
 
         # Add the order to the appropriate price level in the order book.
         self.orders[order.order_side][order.symbol][order.price][(order.order_id)] = order
+        logger.debug("Order added to book: %s", order)
         
 
 
@@ -117,7 +125,7 @@ class OrderBook:
 
         if order.order_id in self.order_by_id:
             del self.order_by_id[order.order_id]
-        print(f"Removed order {order.order_id}")
+        logger.debug("Order removed from book: order_id=%d symbol=%s", order.order_id, order.symbol)
 
     def peek_best(self, order, side):
     
@@ -144,10 +152,12 @@ class OrderBook:
 
     
     def show_current_orders(self):
-        print(f"------------------------------ Current Order book: ------------------------------")
+        if not logger.isEnabledFor(logging.INFO):
+            return
+        logger.info("Current order book: resting_orders=%d", len(self.order_by_id))
         for side in self.orders:
-            print(f"{side} orders:")
+            logger.info("%s orders:", side.value)
             for symbol in self.orders[side]:
                 for price in self.orders[side][symbol]:
                     for order_key in self.orders[side][symbol][price]:
-                        print(self.orders[side][symbol][price][order_key])
+                        logger.info("Resting order: symbol=%s %s", symbol, self.orders[side][symbol][price][order_key])

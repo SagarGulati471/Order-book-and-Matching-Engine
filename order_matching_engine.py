@@ -1,8 +1,12 @@
+import logging
 from dataclasses import dataclass
 from enum import Enum
 
 from order import Order, OrderType, OrderSide
 from trade_book import TradeBook
+
+
+logger = logging.getLogger(__name__)
 
 
 class OrderStatus(Enum):
@@ -28,13 +32,16 @@ class OrderMatchingEngine:
         self.trade_book = TradeBook()
 
     def submit(self, order: Order) -> SubmissionResult:
-        print(f"New Order received: {order.order_id}")
+        logger.debug("Order received: symbol=%s %s", order.symbol, order)
         return self.match_order(order)
 
     def match_order(self, order: Order) -> SubmissionResult:
         """Match a fresh order by price-time priority and report its outcome."""
         if order.order_id in self.order_book.order_by_id:
-            print(f"Order {order.order_id} already exists in the order book")
+            logger.warning(
+                "Order rejected: order_id=%d symbol=%s reason=DUPLICATE_ACTIVE_ORDER_ID",
+                order.order_id, order.symbol,
+            )
             return SubmissionResult(
                 order_id=order.order_id,
                 order_status=OrderStatus.REJECTED,
@@ -48,6 +55,10 @@ class OrderMatchingEngine:
         # why to reject orders with prior fills? 
         # This ensures that only fresh orders are submitted to the order book and prevents inconsistencies in order matching.
         if order.remaining_quantity != order.quantity:
+            logger.warning(
+                "Order rejected: order_id=%d symbol=%s reason=prior_fills",
+                order.order_id, order.symbol,
+            )
             raise ValueError("Cannot submit an order with prior fills")
         limit_price = order.price
         opposite_side = OrderSide.SELL if order.order_side == OrderSide.BUY else OrderSide.BUY
@@ -92,13 +103,19 @@ class OrderMatchingEngine:
             canceled = remaining
             status = OrderStatus.CANCELED
 
-        return SubmissionResult(
+        result = SubmissionResult(
             order_id=order.order_id,
             order_status=status,
             filled_quantity=order.quantity - remaining,
             resting_quantity=resting,
             canceled_quantity=canceled,
         )
+        logger.debug(
+            "Order processed: order_id=%d symbol=%s status=%s filled=%d resting=%d canceled=%d",
+            result.order_id, order.symbol, result.order_status.value, result.filled_quantity,
+            result.resting_quantity, result.canceled_quantity,
+        )
+        return result
     '''
     def match_order(self, order):
         opposite_side = OrderSide.SELL if order.order_side == OrderSide.BUY else OrderSide.BUY
@@ -106,7 +123,7 @@ class OrderMatchingEngine:
 
             # Check if there are orders at the given price on the opposite side, if exists then match them
             if self.order_book.order_book[opposite_side][order.price]:
-                print(f"Matching order {order.order_id} with existing orders at price {order.price}")
+                logger.debug("Matching order %d with existing orders at price %s", order.order_id, order.price)
                 # then we need to match the quantity and adjust it
                 existing_orders = self.order_book.order_book[opposite_side][order.price]
                 for existing_order in existing_orders:
@@ -117,7 +134,7 @@ class OrderMatchingEngine:
                     match_quantity = min(order.quantity, existing_order.quantity)
                     order.quantity -= match_quantity
                     existing_order.quantity -= match_quantity
-                    print(f"Executed {match_quantity} units between order {order.order_id} and order {existing_order.order_id}")
+                    logger.debug("Executed %d units between orders %d and %d", match_quantity, order.order_id, existing_order.order_id)
                     self.trade_book.record_trade(order.symbol, order.order_id, existing_order.order_id, match_quantity, order.price)
 
 
@@ -133,15 +150,15 @@ class OrderMatchingEngine:
                     self.order_book.add_order(order)
 
                 if order.quantity > 0 and order.order_type == OrderType.MARKET:
-                    print(f"Market order {order.order_id} could not be fully filled, remaining quantity: {order.quantity}")
+                    logger.debug("Market order %d could not be fully filled: remaining=%d", order.order_id, order.quantity)
 
                 if order.quantity <= 0:
-                    print(f"Order {order.order_id} fully executed")
+                    logger.debug("Order %d fully executed", order.order_id)
 
         else:
             # No matching orders, add to order book if it is a limit order
             if order.order_type == OrderType.LIMIT:
                 self.order_book.add_order(order)
             else:
-                print(f"No matching orders for market order {order.order_id}")
+                logger.debug("No matching orders for market order %d", order.order_id)
     '''

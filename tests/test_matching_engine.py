@@ -112,8 +112,10 @@ class MatchingEngineTests(unittest.TestCase):
         bid = limit(1, OrderSide.BUY, 101, 5)
         self.engine.submit(bid)
 
-        result = self.engine.submit(limit(1, OrderSide.SELL, 101, 5))
+        with self.assertLogs("order_matching_engine", level="WARNING") as logs:
+            result = self.engine.submit(limit(1, OrderSide.SELL, 101, 5))
 
+        self.assertIn("order_id=1 symbol=GOOG reason=DUPLICATE_ACTIVE_ORDER_ID", logs.output[0])
         self.assertEqual(
             result,
             SubmissionResult(1, OrderStatus.REJECTED, 0, 0, 0, "DUPLICATE_ACTIVE_ORDER_ID"),

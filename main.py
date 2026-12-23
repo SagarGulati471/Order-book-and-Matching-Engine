@@ -1,12 +1,18 @@
-from order import Order, OrderType
+import logging
+
+from logging_config import configure_logging
 from order_book import OrderBook
-import order_book
 from order_simulator import OrderSimulator
 from order_matching_engine import OrderMatchingEngine
 
 
 
+logger = logging.getLogger(__name__)
+
+
 if __name__ == '__main__':
+    configure_logging()
+    logger.info("Starting matching engine simulation")
 
     # 1.) Initialize the order simulator 
     # 2.) Initialize the order book
@@ -20,8 +26,9 @@ if __name__ == '__main__':
 
     for order in simulator.orders:
         matching_engine.submit(order)
-        # if order.order_type == OrderType.MARKET:
-        #     print(f"Skipping market order {order.order_id}: matching not implemented yet")
-        #     continue
-        # order_book.add_order(order)
+    logger.info(
+        "Simulation complete: submitted=%d trades=%d resting_orders=%d",
+        len(simulator.orders), len(matching_engine.trade_book.get_trades()),
+        len(order_book.order_by_id),
+    )
     order_book.show_current_orders()
