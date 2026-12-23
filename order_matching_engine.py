@@ -1,35 +1,55 @@
+from dataclasses import dataclass
+from enum import Enum
+
 from order import Order, OrderType, OrderSide
 from trade_book import TradeBook
+
+
+class OrderStatus(Enum):
+    FILLED = "FILLED"
+    RESTING = "RESTING"
+    CANCELED = "CANCELED"
+    REJECTED = "REJECTED"
+
+
+@dataclass(frozen=True)
+class SubmissionResult:
+    order_id: int
+    order_status: OrderStatus
+    filled_quantity: int
+    resting_quantity: int
+    canceled_quantity: int
+    rejection_reason: str | None = None
+
 
 class OrderMatchingEngine:
     def __init__(self, order_book):
         self.order_book = order_book
         self.trade_book = TradeBook()
 
-    def submit(self, order):
-
+    def submit(self, order: Order) -> SubmissionResult:
         print(f"New Order received: {order.order_id}")
-        # Check if the order already exists in the order book
-        if self.order_book.order_by_id.get(order.order_id):
+        return self.match_order(order)
+
+    def match_order(self, order: Order) -> SubmissionResult:
+        """Match a fresh order by price-time priority and report its outcome."""
+        if order.order_id in self.order_book.order_by_id:
             print(f"Order {order.order_id} already exists in the order book")
-            return
+            return SubmissionResult(
+                order_id=order.order_id,
+                order_status=OrderStatus.REJECTED,
+                filled_quantity=0,
+                resting_quantity=0,
+                canceled_quantity=0,
+                rejection_reason="DUPLICATE_ACTIVE_ORDER_ID",
+            )
 
-        # If the order does not exist, proceed to match it
-        self.match_order(order)
-
-    """
-    Rules for matching an order:
-    1. An order will be matched against existing orders on the opposite side of the order book.
-    2. Matching will occur based on price and time priority.
-    3. If a match is found, the orders will be executed and removed from the order book.
-    4. If no match is found, the order will be added to the order book.
-    """
-
-
-    def match_order(self, order):
-
-        if not order or order.quantity <= 0:
-            return
+        # Ensure the order has not been partially filled before submission
+        # why to reject orders with prior fills? 
+        # This ensures that only fresh orders are submitted to the order book and prevents inconsistencies in order matching.
+        if order.remaining_quantity != order.quantity:
+            raise ValueError("Cannot submit an order with prior fills")
+        limit_price = order.price
         opposite_side = OrderSide.SELL if order.order_side == OrderSide.BUY else OrderSide.BUY
         if self.order_book.orders.get(opposite_side):
             while order.remaining_quantity > 0:
@@ -39,11 +59,11 @@ class OrderMatchingEngine:
 
                 # Check if the order can be matched with the best available order based on price
                 # Skip matching if the order is a limit order and the price does not satisfy the best available order's price
-                if order.order_type == OrderType.LIMIT:
-                    if order.order_side == OrderSide.BUY and order.price < best_available_order.price:
+                if limit_price is not None:
+                    if order.order_side == OrderSide.BUY and limit_price < best_available_order.price:
                         # The buy order price is lower than the best available sell order price, cannot match
                         break
-                    if order.order_side == OrderSide.SELL and order.price > best_available_order.price:
+                    if order.order_side == OrderSide.SELL and limit_price > best_available_order.price:
                         # The sell order price is higher than the best available buy order price, cannot match
                         break
 
@@ -59,46 +79,26 @@ class OrderMatchingEngine:
 
                 if best_available_order.remaining_quantity <= 0:
                     self.order_book.remove_order(best_available_order)
-        if order.remaining_quantity > 0:
-            if order.order_type == OrderType.LIMIT:
-                self.order_book.add_order(order)
 
-    
+        remaining = order.remaining_quantity
+        resting = canceled = 0
+        if remaining == 0:
+            status = OrderStatus.FILLED
+        elif order.order_type == OrderType.LIMIT:
+            self.order_book.add_order(order)
+            resting = remaining
+            status = OrderStatus.RESTING
+        else:
+            canceled = remaining
+            status = OrderStatus.CANCELED
 
-                # # If it is a BUY order then look for the orders on opposite side that are less than or equal to the current buy price
-                # if order.order_side == OrderSide.BUY:
-                #     print(f"Looking for matching SELL orders for BUY order {order.order_id} at price {order.price}")
-                #     for price_level in self.order_book.get(opposite_side):
-                #         if price_level <= order.price:
-                #             print(f"Found matching SELL orders at price level {price_level}")
-                #             for existing_order in self.order_book.get(opposite_side)[price_level]:
-                #                 print(f"Matching with existing order {existing_order.order_id} at price level {price_level}")
-                #                 if existing_order.remaining_quantity <= 0:
-                #                     continue
-                #                 match_quantity = min(order.remaining_quantity, existing_order.remaining_quantity)
-                #                 order.fill_quantity(match_quantity)
-                #                 existing_order.fill_quantity(match_quantity)
-
-                #                 if existing_order.remaining_quantity <= 0:
-                #                     print(f"Order {existing_order.order_id} fully filled and removed from order book")
-                #                     self.order_book.remove_order(existing_order)
-                #                     continue
-                #                 if order.remaining_quantity <= 0:
-                #                     print(f"Order {order.order_id} fully filled")
-                #                     break
-                            
-                            
-                #     # match the buying orders
-                #     pass
-
-                # if order.order_side == OrderSide.SELL:
-                #     # match the sell orders
-                #     pass
-
-                # else:
-                #     print("Invalid order side")
-                #     raise ValueError("Encountered an invalid order side: {}".format(order))
-
+        return SubmissionResult(
+            order_id=order.order_id,
+            order_status=status,
+            filled_quantity=order.quantity - remaining,
+            resting_quantity=resting,
+            canceled_quantity=canceled,
+        )
     '''
     def match_order(self, order):
         opposite_side = OrderSide.SELL if order.order_side == OrderSide.BUY else OrderSide.BUY

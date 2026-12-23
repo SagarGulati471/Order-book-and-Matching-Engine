@@ -43,6 +43,15 @@ Simulator -> Matching engine -> Trade records
 4. A fully filled resting order is removed. A partially filled resting order stays in its original queue position with less quantity remaining.
 5. The engine keeps matching until the incoming order is filled or there is no eligible opposite order. A limit order's unfilled remainder joins the back of its price queue; a market order's unfilled remainder is canceled. A fully filled incoming order never goes onto the book.
 
+`submit(order)` returns an immutable `SubmissionResult`. Its `order_status` is an
+`OrderStatus` enum: `FILLED`, `RESTING`, `CANCELED`, or `REJECTED`. For accepted
+orders, `filled_quantity + resting_quantity + canceled_quantity` equals the
+submitted quantity. `CANCELED` applies only to the unfilled market remainder;
+any fills are still valid. A duplicate active ID returns `REJECTED` with zero
+quantities and a `DUPLICATE_ACTIVE_ORDER_ID` rejection reason. Submit a fresh
+`Order` for each request; resubmitting an order object with prior fills raises
+`ValueError` if its ID is no longer active.
+
 The first milestone is deterministic matching: the same ordered requests should produce the same fills and final book. Cancellation by ID and ordered book snapshots are also planned. Database persistence is outside the current in-memory design.
 
 ## Running tests
