@@ -1,5 +1,19 @@
 from order import Order, OrderType, OrderSide
 from trade_book import TradeBook
+from dataclasses import dataclass
+from enum import Enum
+
+class OrderStatus(Enum):
+    FILLED = "Order fully filled"
+    PARTIALLY_FILLED = "Order partially filled, remaining quantity {}"
+    CANCELLED = "Order cancelled"
+    ALREADY_EXISTS = "Order already exists in the order book"
+
+    
+@dataclass
+class SubmissionResult:
+    order_id: str
+    order_status: str
 
 class OrderMatchingEngine:
     def __init__(self, order_book):
@@ -12,10 +26,10 @@ class OrderMatchingEngine:
         # Check if the order already exists in the order book
         if self.order_book.order_by_id.get(order.order_id):
             print(f"Order {order.order_id} already exists in the order book")
-            return
+            return SubmissionResult(order_id=order.order_id, order_status=OrderStatus.ALREADY_EXISTS)
 
         # If the order does not exist, proceed to match it
-        self.match_order(order)
+        return self.match_order(order)
 
     """
     Rules for matching an order:
@@ -59,46 +73,13 @@ class OrderMatchingEngine:
 
                 if best_available_order.remaining_quantity <= 0:
                     self.order_book.remove_order(best_available_order)
+
         if order.remaining_quantity > 0:
             if order.order_type == OrderType.LIMIT:
                 self.order_book.add_order(order)
-
-    
-
-                # # If it is a BUY order then look for the orders on opposite side that are less than or equal to the current buy price
-                # if order.order_side == OrderSide.BUY:
-                #     print(f"Looking for matching SELL orders for BUY order {order.order_id} at price {order.price}")
-                #     for price_level in self.order_book.get(opposite_side):
-                #         if price_level <= order.price:
-                #             print(f"Found matching SELL orders at price level {price_level}")
-                #             for existing_order in self.order_book.get(opposite_side)[price_level]:
-                #                 print(f"Matching with existing order {existing_order.order_id} at price level {price_level}")
-                #                 if existing_order.remaining_quantity <= 0:
-                #                     continue
-                #                 match_quantity = min(order.remaining_quantity, existing_order.remaining_quantity)
-                #                 order.fill_quantity(match_quantity)
-                #                 existing_order.fill_quantity(match_quantity)
-
-                #                 if existing_order.remaining_quantity <= 0:
-                #                     print(f"Order {existing_order.order_id} fully filled and removed from order book")
-                #                     self.order_book.remove_order(existing_order)
-                #                     continue
-                #                 if order.remaining_quantity <= 0:
-                #                     print(f"Order {order.order_id} fully filled")
-                #                     break
-                            
-                            
-                #     # match the buying orders
-                #     pass
-
-                # if order.order_side == OrderSide.SELL:
-                #     # match the sell orders
-                #     pass
-
-                # else:
-                #     print("Invalid order side")
-                #     raise ValueError("Encountered an invalid order side: {}".format(order))
-
+            return SubmissionResult(order_id=order.order_id, order_status=OrderStatus.PARTIALLY_FILLED.format(order.remaining_quantity))
+        else:
+            return SubmissionResult(order_id=order.order_id, order_status=OrderStatus.FILLED)
     '''
     def match_order(self, order):
         opposite_side = OrderSide.SELL if order.order_side == OrderSide.BUY else OrderSide.BUY
