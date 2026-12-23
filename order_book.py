@@ -118,12 +118,13 @@ class OrderBook:
             if not self.orders.get(side):
                 return None
             if side == OrderSide.SELL:
-                best_price = min(self.orders.get(side).keys())
+                # best_price = min(self.orders.get(side).keys())
+                best_price = self.orders[side].peekitem(0)[0] if self.orders[side] else None
             else:
-                best_price = max(self.orders.get(side).keys())
+                best_price = self.orders[side].peekitem(-1)[0] if self.orders[side] else None
             if best_price is None:
                 return None
-            orders_at_best_price = self.orders.get(side)[best_price]
+            orders_at_best_price = self.orders[side][best_price]
             if not orders_at_best_price:
                 return None
             return next(iter(orders_at_best_price.values()))
