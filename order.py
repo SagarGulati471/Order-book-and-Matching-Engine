@@ -81,6 +81,10 @@ class Order:
             raise ValueError("fill_qty exceeds remaining_quantity")
         object.__setattr__(self, '_remaining_quantity', self._remaining_quantity - fill_qty)
 
+    def __repr__(self):
+        return (f"Order(order_id={self.order_id}, order_side={self.order_side}, order_type={self.order_type}, "
+                f"quantity={self.quantity}, remaining_quantity={self.remaining_quantity}, price={self.price}, "
+                f"timestamp={self.timestamp})")
 
 # Note:
 # __post_init__ is a special hook method in @dataclass classes that runs automatically right after the generated __init__ method finishes assigning

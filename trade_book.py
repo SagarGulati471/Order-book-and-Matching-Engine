@@ -6,7 +6,7 @@ class TradeBook:
     def __init__(self):
         self.trades = []
 
-    def add_trade(self, buy_order: Order, sell_order: Order, quantity: int, price: float):
+    def record_trade(self, buy_order: Order, sell_order: Order, quantity: int, price: float):
         self.trades.append({
             "buy_order_id": buy_order.order_id,
             "sell_order_id": sell_order.order_id,
