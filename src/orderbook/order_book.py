@@ -1,7 +1,12 @@
+import logging
 from collections import OrderedDict
+from collections.abc import Iterable
 from sortedcontainers import SortedDict
-from order import Order, OrderSide, OrderType
-import order
+
+from .order import Order, OrderSide, OrderType
+
+
+logger = logging.getLogger(__name__)
 
 
 # OrderBook structure explanation
@@ -62,7 +67,7 @@ class OrderBook:
         # Using OrderedDict ensures that the orders are maintained in the order they were added.
         # self.orders['BUY'][100] = [Order(order_id, 'BUY', quantity, 100), ]
         # self.orders = {'BUY': OrderedDict(), 'SELL': OrderedDict()}
-        self.orders = {order.OrderSide.BUY: dict(), order.OrderSide.SELL: dict()}
+        self.orders = {OrderSide.BUY: dict(), OrderSide.SELL: dict()}
 
         # A dictionary to quickly access orders by their ID, ensuring uniqueness and fast lookups.
         self.order_by_id = {}  
@@ -75,7 +80,10 @@ class OrderBook:
             raise ValueError("Invalid order object")
 
         if order.remaining_quantity <= 0:
-            print("Order has no remaining quantity, not adding to order book.")
+            logger.warning(
+                "Cannot rest order: order_id=%d symbol=%s reason=no_remaining_quantity",
+                order.order_id, order.symbol,
+            )
             raise ValueError("Order has no remaining quantity")
         
         if order.order_type != OrderType.LIMIT:
@@ -97,6 +105,7 @@ class OrderBook:
 
         # Add the order to the appropriate price level in the order book.
         self.orders[order.order_side][order.symbol][order.price][(order.order_id)] = order
+        logger.debug("Order added to book: %s", order)
         
 
 
@@ -117,37 +126,37 @@ class OrderBook:
 
         if order.order_id in self.order_by_id:
             del self.order_by_id[order.order_id]
-        print(f"Removed order {order.order_id}")
+        logger.debug("Order removed from book: order_id=%d symbol=%s", order.order_id, order.symbol)
 
     def peek_best(self, order, side):
-    
-            """Return the oldest resting order at the best price for the symbol and side.
+        """Return the oldest order at the best price without removing it or checking the incoming limit."""
+        return self._peek_best_for_symbol(order.symbol, side)
 
-            The best price is the highest bid or lowest ask. Return None if
-            that side has no orders for order.symbol. This does not remove
-            the order or check whether the incoming order's limit crosses.
-            """
-            if not self.orders.get(side):
-                return None
-            if side == OrderSide.SELL:
-                # best_price = min(self.orders.get(side).keys())
-                best_price = self.orders[side][order.symbol].peekitem(0)[0] if self.orders[side].get(order.symbol) else None
-            else:
-                best_price = self.orders[side][order.symbol].peekitem(-1)[0] if self.orders[side].get(order.symbol) else None
-            if best_price is None:
-                return None
-            orders_at_best_price = self.orders[side][order.symbol][best_price]
-            if not orders_at_best_price:
-                return None
-            return next(iter(orders_at_best_price.values()))
+    def _peek_best_for_symbol(self, symbol: str, side: OrderSide) -> Order | None:
+        levels = self.orders.get(side, {}).get(symbol)
+        if not levels:
+            return None
+        _, orders_at_best_price = levels.peekitem(0 if side == OrderSide.SELL else -1)
+        return next(iter(orders_at_best_price.values()), None)
 
+    def show_top_of_book(self, symbols: Iterable[str]) -> None:
+        if not logger.isEnabledFor(logging.INFO):
+            return
+        for symbol in symbols:
+            bid = self._peek_best_for_symbol(symbol, OrderSide.BUY)
+            ask = self._peek_best_for_symbol(symbol, OrderSide.SELL)
+            logger.info(
+                "Top of book: symbol=%s best_bid=%s best_ask=%s",
+                symbol, bid.price if bid else "-", ask.price if ask else "-",
+            )
 
-    
     def show_current_orders(self):
-        print(f"------------------------------ Current Order book: ------------------------------")
+        if not logger.isEnabledFor(logging.INFO):
+            return
+        logger.info("Current order book: resting_orders=%d", len(self.order_by_id))
         for side in self.orders:
-            print(f"{side} orders:")
+            logger.info("%s orders:", side.value)
             for symbol in self.orders[side]:
                 for price in self.orders[side][symbol]:
                     for order_key in self.orders[side][symbol][price]:
-                        print(self.orders[side][symbol][price][order_key])
+                        logger.info("Resting order: symbol=%s %s", symbol, self.orders[side][symbol][price][order_key])

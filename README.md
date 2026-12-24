@@ -1,6 +1,6 @@
 # Order Book and Matching Engine
 
-This Python project models a single-instrument exchange order book in memory. The order model, simulator, and book storage are implemented. The simulator currently generates orders locally; the matching engine is the next step.
+This Python project models a single-instrument exchange order book in memory. The simulator generates orders, the matching engine applies price-time priority, and a WebSocket server streams live ticks, book snapshots, and trades to the dashboard.
 
 ## How the order book works
 
@@ -29,7 +29,7 @@ The best bid is 101, and #7 is first at that price. The price determines which q
 - **Adding:** The book rejects market orders, orders with no quantity left, and duplicate active IDs. It creates a price level only if needed, then puts the accepted order in both the price queue and the ID index. Different IDs can share a price.
 - **Removing:** The current removal method takes an order and uses its side, price, and ID to remove it from both lookups. It deletes an empty price level but keeps the side available for future orders. The index can support a future `cancel(order_id)` method without scanning the book.
 
-## Planned matching flow
+## Matching flow
 
 ```text
 Simulator -> Matching engine -> Trade records
@@ -54,7 +54,7 @@ quantities and a `DUPLICATE_ACTIVE_ORDER_ID` rejection reason. Submit a fresh
 
 The engine performs deterministic price-time matching in memory. The web server runs the simulator and matching engine in one process and streams per-symbol snapshots to the dashboard over a same-origin WebSocket. Database persistence is outside the current in-memory design.
 
-## Run the demo
+## Run the demo and dashboard
 
 With Python 3.10 or newer, install the package in your virtual environment:
 
@@ -84,13 +84,8 @@ docker run --rm --name orderbook-live -p 8000:8000 orderbook
 ```
 
 The Alpine container runs as a non-root user. Its default command serves the live
-dashboard and WebSocket on port 8000. Stop it with
-Ctrl+C or `docker stop orderbook-live`. To override the default mode:
-
-```sh
-docker run --rm orderbook orderbook
-docker run --rm -e LOG_LEVEL=DEBUG orderbook orderbook.order_simulator
-```
+dashboard and WebSocket on port 8000. Stop it with Ctrl+C or
+`docker stop orderbook-live`.
 
 ## Logging
 

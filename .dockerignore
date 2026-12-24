@@ -1,8 +1,6 @@
 *
 !Dockerfile
 !.dockerignore
-!requirements.txt
-!*.py
 !pyproject.toml
 !UI/
 !UI/*.html
