@@ -29,7 +29,7 @@ def main() -> None:
             stopping = True
 
         # signal handlers for graceful shutdown
-        # Explanation of signals - 
+        # Explanation of signal handling
         """
         SIGINT: Interrupt signal (Ctrl+C)
         SIGTERM: Termination signal (used by system to request graceful shutdown)

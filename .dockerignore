@@ -2,6 +2,10 @@
 !Dockerfile
 !.dockerignore
 !pyproject.toml
+!UI/
+!UI/*.html
+!UI/*.css
+!UI/*.js
 !src/
 !src/orderbook/
 !src/orderbook/*.py
