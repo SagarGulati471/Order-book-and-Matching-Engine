@@ -3,10 +3,10 @@ import logging
 import signal
 import time
 
-from logging_config import configure_logging
-from order_book import OrderBook
-from order_simulator import OrderSimulator, SYMBOLS
-from order_matching_engine import OrderMatchingEngine
+from .logging_config import configure_logging
+from .order_book import OrderBook
+from .order_matching_engine import OrderMatchingEngine
+from .order_simulator import OrderSimulator, SYMBOLS
 
 
 logger = logging.getLogger(__name__)

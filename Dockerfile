@@ -3,12 +3,11 @@ FROM python:3.14-alpine
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
+COPY pyproject.toml .
+COPY src/ src/
+RUN python -m pip install --no-cache-dir . \
     && adduser -D -H app
 
-COPY *.py .
 USER app
-
-ENTRYPOINT ["python"]
-CMD ["main.py", "--live"]
+ENTRYPOINT ["python", "-m"]
+CMD ["orderbook", "--live"]

@@ -2,8 +2,8 @@ import logging
 from dataclasses import dataclass
 from enum import Enum
 
-from order import Order, OrderType, OrderSide
-from trade_book import TradeBook
+from .order import Order, OrderType, OrderSide
+from .trade_book import TradeBook
 
 
 logger = logging.getLogger(__name__)

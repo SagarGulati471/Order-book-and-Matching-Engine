@@ -1,5 +1,7 @@
 *
 !Dockerfile
 !.dockerignore
-!requirements.txt
-!*.py
+!pyproject.toml
+!src/
+!src/orderbook/
+!src/orderbook/*.py
