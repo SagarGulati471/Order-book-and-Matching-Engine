@@ -64,6 +64,8 @@ python -m orderbook                       # finite 100-order matching demo
 python -m orderbook --live                # continuous matching and book snapshots
 python -m orderbook.order_simulator       # generate orders without matching
 ```
+<img width="1958" height="875" alt="image" src="https://github.com/user-attachments/assets/28c26e37-5544-4cfa-b45c-f14ee699a39d" />
+
 
 The package lives in [`src/orderbook/`](src/orderbook/), regression tests in
 [`tests/`](tests/), and design notes in [`docs/`](docs/).
