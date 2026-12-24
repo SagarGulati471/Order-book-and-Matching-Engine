@@ -54,6 +54,36 @@ quantities and a `DUPLICATE_ACTIVE_ORDER_ID` rejection reason. Submit a fresh
 
 The first milestone is deterministic matching: the same ordered requests should produce the same fills and final book. Cancellation by ID and ordered book snapshots are also planned. Database persistence is outside the current in-memory design.
 
+## Run the demo
+
+With Python 3.10 or newer, install the package in your virtual environment:
+
+```sh
+python -m pip install -e .
+python -m orderbook                       # finite 100-order matching demo
+python -m orderbook --live                # continuous matching and book snapshots
+python -m orderbook.order_simulator       # generate orders without matching
+```
+
+The package lives in [`src/orderbook/`](src/orderbook/), regression tests in
+[`tests/`](tests/), and design notes in [`docs/`](docs/).
+
+## Run with Docker
+
+```sh
+docker build -t orderbook .
+docker run --rm --name orderbook-live orderbook
+```
+
+The Alpine container runs as a non-root user. Its default command streams
+simulated orders and logs the best bid and ask for eight symbols. Stop it with
+Ctrl+C or `docker stop orderbook-live`. To override the default mode:
+
+```sh
+docker run --rm orderbook orderbook
+docker run --rm -e LOG_LEVEL=DEBUG orderbook orderbook.order_simulator
+```
+
 ## Logging
 
 The demo logs to stderr and defaults to `INFO`. Set `LOG_LEVEL` before running
@@ -61,9 +91,9 @@ either entry point; level names are case-insensitive, and invalid values stop
 startup with an error.
 
 ```sh
-LOG_LEVEL=DEBUG python main.py
-LOG_LEVEL=WARNING python main.py
-LOG_LEVEL=DEBUG python order_simulator.py
+LOG_LEVEL=DEBUG python -m orderbook --live
+LOG_LEVEL=WARNING python -m orderbook
+LOG_LEVEL=DEBUG python -m orderbook.order_simulator
 ```
 
 `INFO` shows simulation summaries and explicit book or trade displays. `DEBUG`
@@ -75,7 +105,7 @@ adds order submissions, matching outcomes, executions, and book updates.
 From the repository root, install the project dependencies and run the test suite:
 
 ```sh
-python -m pip install -r requirements.txt
+python -m pip install -e .
 python -m unittest discover -s tests -v
 ```
 

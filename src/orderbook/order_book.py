@@ -2,8 +2,8 @@ import logging
 from collections import OrderedDict
 from collections.abc import Iterable
 from sortedcontainers import SortedDict
-from order import Order, OrderSide, OrderType
-import order
+
+from .order import Order, OrderSide, OrderType
 
 
 logger = logging.getLogger(__name__)
@@ -67,7 +67,7 @@ class OrderBook:
         # Using OrderedDict ensures that the orders are maintained in the order they were added.
         # self.orders['BUY'][100] = [Order(order_id, 'BUY', quantity, 100), ]
         # self.orders = {'BUY': OrderedDict(), 'SELL': OrderedDict()}
-        self.orders = {order.OrderSide.BUY: dict(), order.OrderSide.SELL: dict()}
+        self.orders = {OrderSide.BUY: dict(), OrderSide.SELL: dict()}
 
         # A dictionary to quickly access orders by their ID, ensuring uniqueness and fast lookups.
         self.order_by_id = {}  

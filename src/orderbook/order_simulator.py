@@ -1,8 +1,8 @@
 import logging
 import random
 
-from logging_config import configure_logging
-from order import Order, OrderType, OrderSide
+from .logging_config import configure_logging
+from .order import Order, OrderType, OrderSide
 
 
 logger = logging.getLogger(__name__)

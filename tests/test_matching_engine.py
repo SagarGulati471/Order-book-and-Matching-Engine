@@ -1,8 +1,8 @@
 import unittest
 
-from order import Order, OrderSide, OrderType
-from order_book import OrderBook
-from order_matching_engine import OrderMatchingEngine, OrderStatus, SubmissionResult
+from orderbook.order import Order, OrderSide, OrderType
+from orderbook.order_book import OrderBook
+from orderbook.order_matching_engine import OrderMatchingEngine, OrderStatus, SubmissionResult
 
 
 def limit(
@@ -112,7 +112,7 @@ class MatchingEngineTests(unittest.TestCase):
         bid = limit(1, OrderSide.BUY, 101, 5)
         self.engine.submit(bid)
 
-        with self.assertLogs("order_matching_engine", level="WARNING") as logs:
+        with self.assertLogs("orderbook.order_matching_engine", level="WARNING") as logs:
             result = self.engine.submit(limit(1, OrderSide.SELL, 101, 5))
 
         self.assertIn("order_id=1 symbol=GOOG reason=DUPLICATE_ACTIVE_ORDER_ID", logs.output[0])
@@ -144,7 +144,7 @@ class OrderBookTests(unittest.TestCase):
         book.add_order(limit(4, OrderSide.SELL, 102, 1))
         book.add_order(limit(5, OrderSide.SELL, 200, 1, "AAPL"))
 
-        with self.assertLogs("order_book", level="INFO") as logs:
+        with self.assertLogs("orderbook.order_book", level="INFO") as logs:
             book.show_top_of_book(("GOOG", "AAPL", "MSFT"))
 
         self.assertEqual(

@@ -8,7 +8,7 @@ description: Run the order book and matching engine regression tests locally or 
 Use Python 3.10 or newer. From the repository root, with your virtual environment active:
 
 ```sh
-python -m pip install -r requirements.txt
+python -m pip install -e .
 python -m unittest discover -s tests -v
 ```
 
