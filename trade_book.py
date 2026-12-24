@@ -1,6 +1,7 @@
-from order import Order
+import logging
 
 
+logger = logging.getLogger(__name__)
 
 class TradeBook:
     def __init__(self):
@@ -14,6 +15,10 @@ class TradeBook:
             "quantity": quantity,
             "price": price
         })
+        logger.debug(
+            "Trade recorded: symbol=%s buy_order_id=%d sell_order_id=%d quantity=%d price=%s",
+            symbol, buy_order_id, sell_order_id, quantity, price,
+        )
 
 
     def get_trades(self):
@@ -22,4 +27,8 @@ class TradeBook:
 
     def display_trades(self):
         for trade in self.trades:
-            print(f"Symbol: {trade['symbol']}, Buy Order ID: {trade['buy_order_id']}, Sell Order ID: {trade['sell_order_id']}, Quantity: {trade['quantity']}, Price: {trade['price']}")
+            logger.info(
+                "Trade: symbol=%(symbol)s buy_order_id=%(buy_order_id)d "
+                "sell_order_id=%(sell_order_id)d quantity=%(quantity)d price=%(price)s",
+                trade,
+            )

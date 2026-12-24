@@ -112,8 +112,10 @@ class MatchingEngineTests(unittest.TestCase):
         bid = limit(1, OrderSide.BUY, 101, 5)
         self.engine.submit(bid)
 
-        result = self.engine.submit(limit(1, OrderSide.SELL, 101, 5))
+        with self.assertLogs("order_matching_engine", level="WARNING") as logs:
+            result = self.engine.submit(limit(1, OrderSide.SELL, 101, 5))
 
+        self.assertIn("order_id=1 symbol=GOOG reason=DUPLICATE_ACTIVE_ORDER_ID", logs.output[0])
         self.assertEqual(
             result,
             SubmissionResult(1, OrderStatus.REJECTED, 0, 0, 0, "DUPLICATE_ACTIVE_ORDER_ID"),
@@ -134,6 +136,26 @@ class MatchingEngineTests(unittest.TestCase):
 
 
 class OrderBookTests(unittest.TestCase):
+    def test_top_of_book_reports_best_prices_and_empty_sides_by_symbol(self) -> None:
+        book = OrderBook()
+        book.add_order(limit(1, OrderSide.BUY, 99, 1))
+        book.add_order(limit(2, OrderSide.BUY, 100, 1))
+        book.add_order(limit(3, OrderSide.SELL, 103, 1))
+        book.add_order(limit(4, OrderSide.SELL, 102, 1))
+        book.add_order(limit(5, OrderSide.SELL, 200, 1, "AAPL"))
+
+        with self.assertLogs("order_book", level="INFO") as logs:
+            book.show_top_of_book(("GOOG", "AAPL", "MSFT"))
+
+        self.assertEqual(
+            [record.getMessage() for record in logs.records],
+            [
+                "Top of book: symbol=GOOG best_bid=100 best_ask=102",
+                "Top of book: symbol=AAPL best_bid=- best_ask=200",
+                "Top of book: symbol=MSFT best_bid=- best_ask=-",
+            ],
+        )
+
     def test_duplicate_active_id_does_not_change_price_queues_or_index(self) -> None:
         book = OrderBook()
         original = limit(7, OrderSide.BUY, 101, 5)
