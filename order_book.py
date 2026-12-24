@@ -1,5 +1,6 @@
 import logging
 from collections import OrderedDict
+from collections.abc import Iterable
 from sortedcontainers import SortedDict
 from order import Order, OrderSide, OrderType
 import order
@@ -128,29 +129,27 @@ class OrderBook:
         logger.debug("Order removed from book: order_id=%d symbol=%s", order.order_id, order.symbol)
 
     def peek_best(self, order, side):
-    
-            """Return the oldest resting order at the best price for the symbol and side.
+        """Return the oldest order at the best price without removing it or checking the incoming limit."""
+        return self._peek_best_for_symbol(order.symbol, side)
 
-            The best price is the highest bid or lowest ask. Return None if
-            that side has no orders for order.symbol. This does not remove
-            the order or check whether the incoming order's limit crosses.
-            """
-            if not self.orders.get(side):
-                return None
-            if side == OrderSide.SELL:
-                # best_price = min(self.orders.get(side).keys())
-                best_price = self.orders[side][order.symbol].peekitem(0)[0] if self.orders[side].get(order.symbol) else None
-            else:
-                best_price = self.orders[side][order.symbol].peekitem(-1)[0] if self.orders[side].get(order.symbol) else None
-            if best_price is None:
-                return None
-            orders_at_best_price = self.orders[side][order.symbol][best_price]
-            if not orders_at_best_price:
-                return None
-            return next(iter(orders_at_best_price.values()))
+    def _peek_best_for_symbol(self, symbol: str, side: OrderSide) -> Order | None:
+        levels = self.orders.get(side, {}).get(symbol)
+        if not levels:
+            return None
+        _, orders_at_best_price = levels.peekitem(0 if side == OrderSide.SELL else -1)
+        return next(iter(orders_at_best_price.values()), None)
 
+    def show_top_of_book(self, symbols: Iterable[str]) -> None:
+        if not logger.isEnabledFor(logging.INFO):
+            return
+        for symbol in symbols:
+            bid = self._peek_best_for_symbol(symbol, OrderSide.BUY)
+            ask = self._peek_best_for_symbol(symbol, OrderSide.SELL)
+            logger.info(
+                "Top of book: symbol=%s best_bid=%s best_ask=%s",
+                symbol, bid.price if bid else "-", ask.price if ask else "-",
+            )
 
-    
     def show_current_orders(self):
         if not logger.isEnabledFor(logging.INFO):
             return

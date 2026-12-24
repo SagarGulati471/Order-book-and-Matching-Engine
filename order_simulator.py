@@ -10,8 +10,7 @@ logger = logging.getLogger(__name__)
 # Set the random seed for reproducibility of order generation
 random.seed(42)
 
-# SYMBOLS = ["AAPL", "GOOG", "MSFT", "AMZN", "TSLA", "CSCO", "NFLX"]
-SYMBOLS = ["GOOG"]
+SYMBOLS = ("AAPL", "GOOG", "MSFT", "AMZN", "TSLA", "CSCO", "NFLX", "NVDA")
 
 class OrderSimulator:
     order_counter = 1
