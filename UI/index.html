@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Order Book — Simulated Market</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div>
+          <div class="brand-title">Order Book</div>
+          <div class="brand-subtitle">Simulated Market <span class="dot-separator">·</span> Market data</div>
+        </div>
+      </div>
+      <div class="topbar-controls">
+        <label class="symbol-control" for="symbol-select"><span>SYMBOL</span>
+          <select id="symbol-select" aria-label="Select symbol">
+            <option>AAPL</option><option selected>GOOG</option><option>MSFT</option><option>AMZN</option>
+            <option>TSLA</option><option>CSCO</option><option>NFLX</option><option>NVDA</option>
+          </select>
+        </label>
+        <div class="connection" aria-live="polite">
+          <span class="status-dot loading" id="status-dot"></span>
+          <div><div class="connection-line"><span id="connection-label">Connecting</span><span id="mode-label" class="mode-label"></span></div>
+            <div class="updated" id="updated-label">Waiting for snapshot</div></div>
+        </div>
+      </div>
+    </header>
+
+    <section class="workspace" aria-label="Market data panels">
+      <section class="panel book-panel" aria-labelledby="book-title">
+        <div class="panel-heading">
+          <div><div class="eyebrow">MARKET DEPTH</div><h1 id="book-title">Order Book <span class="heading-symbol" id="heading-symbol">GOOG</span></h1></div>
+          <span class="level-count">10 levels</span>
+        </div>
+        <div class="quote-strip" id="quote-strip">
+          <div class="quote-cell bid-quote"><span class="quote-label">BEST BID</span><strong id="best-bid">—</strong></div>
+          <div class="spread-cell"><span class="quote-label">SPREAD</span><strong id="spread">—</strong></div>
+          <div class="quote-cell ask-quote"><span class="quote-label">BEST ASK</span><strong id="best-ask">—</strong></div>
+        </div>
+        <div class="book-columns">
+          <div class="book-side bids-side">
+            <div class="side-heading"><span class="side-label"><i class="side-indicator"></i>Bids</span><span>BUY</span></div>
+            <div class="table-wrap book-table-wrap"><table class="book-table"><thead><tr><th scope="col">PRICE</th><th scope="col">TOTAL QTY</th></tr></thead><tbody id="bids-body"></tbody></table></div>
+            <div class="table-state" id="bids-state" hidden></div>
+          </div>
+          <div class="book-side asks-side">
+            <div class="side-heading"><span class="side-label"><i class="side-indicator"></i>Asks</span><span>SELL</span></div>
+            <div class="table-wrap book-table-wrap"><table class="book-table"><thead><tr><th scope="col">PRICE</th><th scope="col">TOTAL QTY</th></tr></thead><tbody id="asks-body"></tbody></table></div>
+            <div class="table-state" id="asks-state" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="activity-column">
+        <section class="panel activity-panel" aria-labelledby="orders-title">
+          <div class="panel-heading compact-heading"><div><div class="eyebrow">ORDER FLOW</div><h2 id="orders-title">Incoming Orders</h2></div><span class="panel-count" id="orders-count">—</span></div>
+          <div class="table-wrap activity-table-wrap"><table class="data-table orders-table"><thead><tr><th scope="col">ORDER</th><th scope="col">SIDE / TYPE</th><th scope="col">LIMIT</th><th scope="col">SUBMITTED</th><th scope="col">FILLED</th><th scope="col">STATUS</th></tr></thead><tbody id="orders-body"></tbody></table></div>
+          <div class="table-state wide-state" id="orders-state">Loading orders…</div>
+        </section>
+        <section class="panel activity-panel trades-panel" aria-labelledby="trades-title">
+          <div class="panel-heading compact-heading"><div><div class="eyebrow">EXECUTIONS</div><h2 id="trades-title">Recent Trades</h2></div><span class="panel-count" id="trades-count">—</span></div>
+          <div class="table-wrap activity-table-wrap"><table class="data-table trades-table"><thead><tr><th scope="col">PRICE</th><th scope="col">QTY</th><th scope="col">BUY ORDER</th><th scope="col">SELL ORDER</th></tr></thead><tbody id="trades-body"></tbody></table></div>
+          <div class="table-state wide-state" id="trades-state">Loading trades…</div>
+        </section>
+      </div>
+    </section>
+    <footer class="footer"><span><span class="footer-mark">●</span> Read-only market feed</span><span>Prices shown in integer ticks</span></footer>
+  </main>
+</body>
+</html>

@@ -52,14 +52,68 @@ quantities and a `DUPLICATE_ACTIVE_ORDER_ID` rejection reason. Submit a fresh
 `Order` for each request; resubmitting an order object with prior fills raises
 `ValueError` if its ID is no longer active.
 
-The first milestone is deterministic matching: the same ordered requests should produce the same fills and final book. Cancellation by ID and ordered book snapshots are also planned. Database persistence is outside the current in-memory design.
+The engine performs deterministic price-time matching in memory. The web server runs the simulator and matching engine in one process and streams per-symbol snapshots to the dashboard over a same-origin WebSocket. Database persistence is outside the current in-memory design.
+
+## Run the demo
+
+With Python 3.10 or newer, install the package in your virtual environment:
+
+```sh
+python -m pip install -e .
+python -m orderbook                       # finite 100-order matching demo
+python -m orderbook --live                # continuous matching and book snapshots
+python -m orderbook.order_simulator       # generate orders without matching
+python -m orderbook.web_server            # live UI and WebSocket market data on :8000
+```
+
+Open [http://localhost:8000](http://localhost:8000) to view the live dashboard. The
+server generates an order every 100 ms by default and sends complete snapshots to
+connected browsers every 250 ms. Set `ORDERBOOK_HOST` and `ORDERBOOK_PORT` to
+change the bind address and port. The server binds to `127.0.0.1` by default.
+`?mock=1` remains available for a browser-only preview; the normal page uses the
+live WebSocket.
+
+The package lives in [`src/orderbook/`](src/orderbook/), regression tests in
+[`tests/`](tests/), and design notes in [`docs/`](docs/).
+
+## Run with Docker
+
+```sh
+docker build -t orderbook .
+docker run --rm --name orderbook-live -p 8000:8000 orderbook
+```
+
+The Alpine container runs as a non-root user. Its default command serves the live
+dashboard and WebSocket on port 8000. Stop it with
+Ctrl+C or `docker stop orderbook-live`. To override the default mode:
+
+```sh
+docker run --rm orderbook orderbook
+docker run --rm -e LOG_LEVEL=DEBUG orderbook orderbook.order_simulator
+```
+
+## Logging
+
+The demo logs to stderr and defaults to `INFO`. Set `LOG_LEVEL` before running
+either entry point; level names are case-insensitive, and invalid values stop
+startup with an error.
+
+```sh
+LOG_LEVEL=DEBUG python -m orderbook --live
+LOG_LEVEL=WARNING python -m orderbook
+LOG_LEVEL=DEBUG python -m orderbook.order_simulator
+```
+
+`INFO` shows simulation summaries and explicit book or trade displays. `DEBUG`
+adds order submissions, matching outcomes, executions, and book updates.
+`WARNING` shows rejections, such as duplicate active order IDs.
 
 ## Running tests
 
-From the repository root, install the project dependencies and run the test suite:
+From the repository root, install the project and test dependencies and run the test suite:
 
 ```sh
-python -m pip install -r requirements.txt
+python -m pip install -e '.[test]'
 python -m unittest discover -s tests -v
 ```
 
